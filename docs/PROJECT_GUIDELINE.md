@@ -1,0 +1,92 @@
+# 项目实施与实验指南
+
+本文件是后续开发的持续维护记录。每次修改接口、实验约定或完成验证后，更新对应内容和待办；不得把计划写成已完成结果。
+依据：`docs/Project Proposal for CS 175.md`。当前忽略成员分工，按依赖顺序推进。
+
+## 目标与执行顺序
+
+比较 PPO 与 DQN 在 Overcooked-AI 中的合作表现，以及固定训练队友换成其他策略后表现的变化。
+
+1. 完善并验证单智能体 Gymnasium wrapper。
+2. 接通 PPO，先完成短程训练、保存、重新加载和评估，再开展 100,000 步试验。
+3. 在相同 wrapper、观测和奖励约定下实现 DQN。
+4. 完成多个训练种子的正式训练、奖励消融及队友变化 robustness 测试；视结果扩展到每次 1–3 million steps。
+
+## Wrapper 约定
+
+- 默认 `cramped_room`，每局 400 步；学习者固定玩家 0，队友固定玩家 1。两者从同一状态选动作，环境每次只推进一步。
+- 观测为 upstream structured features 加剩余时间比例，类型 `float32`；动作使用 upstream 六动作索引，不自行重排。
+- 训练奖励为 `sparse_reward + shaping_weight * sum(shaped_r_by_agent)`。保留两种原始奖励；PPO 默认将 shaping 权重从 1 线性降到 0，可用参数调整。
+- 400 步是有限时域任务终点：`terminated=True, truncated=False`。这是当前实验定义，修改时必须同步 PPO、DQN 和评估。
+- `reset(seed=...)` 重置队友历史和随机流。Greedy 使用的 NumPy 全局随机数暂时隔离到环境自己的随机状态；当前只支持单线程同步调用，不共享到并发线程。
+- 支持 `greedy`、`stay`、`random`；保留 `teammate_factory` 扩展 Greedy 类队友的能力。
+
+## 必须补充的 Robustness 测试
+
+先分别训练 **PPO + Greedy** 和 **DQN + Greedy**，再冻结每个 checkpoint，仅替换评估队友，禁止测试时继续训练。
+
+| 冻结学习者 | Greedy | Stay | Random |
+| --- | --- | --- | --- |
+| PPO | 同分布参考 | PPO + Stay | PPO + Random |
+| DQN | 同分布参考 | DQN + Stay | DQN + Random |
+
+- Stay 每步选择不移动；Random 每步独立、均匀选择全部六种动作，包括 Stay 和 Interact。以后若只随机移动，必须另起策略名称。
+- 两种算法使用相同布局、400 步长度、玩家位置和预定义评估种子列表。各队友条件复用同一冻结模型，记录 checkpoint 和训练种子。
+- 以无 shaping 的 delivery reward 和交付数为主要指标，报告相对 Greedy 的绝对下降；参考分数非零时再报告相对下降。
+- 正式比较建议至少 3 个独立训练种子、每个模型每种队友至少 20 局；先按训练种子汇总，再做跨种子比较，不能把同一模型的多局当作独立训练重复。
+- 保留逐局数据、均值和离散程度。训练配置调参用 validation seeds；最终 test seeds 独立固定，不根据测试结果挑模型。
+- 初始约定：训练 seeds 为 `0, 1, 2`；validation seeds 为 `10000–10019`；最终 test seeds 预留 `20000–20049`。评估入口默认从 10000 开始，因此默认输出属于 validation，不作为最终测试结论。
+- 后续可加不同 Greedy 随机性、概率性 Stay/Random、局中切换队友等压力场景，并提前固定策略定义。
+- “DQN 与 Stay 重新训练”属于另一训练条件，不能替代“DQN 与 Greedy 训练后换 Stay”的 robustness 测试。
+- Greedy 自身可以完成交付；仅 PPO/DQN + Greedy 分数高不足以证明学习者贡献。后续补充未训练学习者及 Greedy + Stay 等对照，并结合轨迹分析。
+
+## 命令与实验产物
+
+从仓库根目录运行：
+
+```powershell
+uv sync --locked
+uv run python tests/setup_check.py
+uv run python -m unittest discover -s tests -p 'test_*.py'
+uv run python -m src.train_ppo --total-timesteps 100000 --seed 0 --output runs/ppo_seed0
+uv run python -m src.evaluate --algorithm ppo --model runs/ppo_seed0/final_model.zip --episodes 20 --output runs/ppo_seed0/robustness.csv
+```
+
+短程验证可将训练参数改为 `--total-timesteps 128 --n-steps 64 --batch-size 32`，并使用独立输出目录。这只能验证管线，不能证明已学会合作。
+
+训练保存配置、依赖版本、Monitor 日志、定期 checkpoint 和最终模型；SB3 会收集完整 rollout，实际步数可能略多于请求值，以 `training_summary.json` 为准。Monitor 中的回报包含训练 shaping，不能作为论文中的最终分数。
+评估读取模型旁的 `config.json`，也可用 `--config` 显式指定；保存逐局 sparse reward、原始 shaped reward、队友与种子。现有输出路径禁止覆盖。
+
+## 实现状态与待办
+
+- 已实现：wrapper、三种队友、PPO 入口、shaping 衰减、checkpoint、可加载 PPO/DQN 的统一评估入口及 wrapper 自动检查。
+- 尚未实现 DQN 训练；评估入口的 DQN 分支需在有真实 DQN 模型后验证。
+- 已实现 PPO + Stay replay：`uv run python -m src.visualize_ppo_stay` 打开窗口；空格暂停、左右键逐步、R 重播、Esc 退出。也可加 `--html runs/ppo_seed0/ppo_stay_replay.html` 导出带进度条的离线 HTML。采用 upstream `StateVisualizer` 与原始素材，蓝色为 PPO（玩家 0），绿色为 Stay（玩家 1）；载入 Greedy 训练的模型，仅在评估时替换队友。
+- 交付数、首次交付时间、队友阻塞比例、决策延迟、学习曲线和置信区间仍待实现；当前 CSV 只记录奖励和步数等基础数据。
+- 已完成 seed 0 的首轮 100,000 步预算训练，实际收集 100,352 步；1–3 million steps 训练、多种子比较和奖励消融尚未完成。
+- 原 proposal 提及 human gameplay split，但当前没有人类数据；如不引入该数据，后续报告应以在线训练与独立 validation/test scenarios 为准。
+
+## 验证记录（2026-11-23）
+
+- `tests/setup_check.py` 通过；wrapper 的 4 项 unittest 通过，覆盖 SB3 接口、终止/reset、奖励组合、队友复现、全局 RNG 隔离及 Monitor 下 shaping 回调。
+- 完成 128 步短跑，验证最终模型和 checkpoint 保存、模型重新加载，以及三种队友各 2 局评估；仅作管线验证。
+- PPO + Stay 可视化导出通过：离线 HTML 含 401 帧（t=0 至 t=400），已检查实际渲染图片；seed 10000、sparse reward 0，与评估记录一致。实时窗口模式另提供暂停和逐步控制。
+- 可用 `uv run python -m src.export_replay_mp4` 将上述 HTML 原样转为 `runs/ppo_seed0/ppo_stay.mp4`，无需重新推理。已导出并逐帧解码验证：401 帧、10 fps、640×544、40.1 秒。
+- 初始 PPO：训练 seed 0、`cramped_room`、400 步、Greedy 队友、100,352 个实际交互步，产物位于 `runs/ppo_seed0/`。完整训练命令见上文；使用的仓库基线为 `83b560b` 加本次尚未提交的实现，不能只靠该 commit 重现。
+- 冻结最终模型，确定性动作，validation seeds `10000–10019`，每种队友 20 局；`runs/ppo_seed0/robustness.csv` 共 60 条逐局记录：
+
+| 配对 | 平均 sparse reward | 局间标准差 | 相对 Greedy 的绝对下降 |
+| --- | --- | --- | --- |
+| PPO + Greedy | 200 | 0 | 0 |
+| PPO + Stay | 0 | 0 | 200 |
+| PPO + Random | 0 | 0 | 200 |
+
+这是单个训练 seed 的初步 validation 结果，说明该模型在这些场景中依赖 Greedy 队友；不能据此推断其他训练种子、布局或算法的表现。局间标准差为 0 也不代表跨训练种子没有不确定性。下一步先检查轨迹与学习者实际贡献，再考虑扩大预算或调整训练策略。
+
+## 后续开发维护规则
+
+每次训练新模型后，必须在 `visualization/` 新增与该模型对应、名称明确的 `.py` 可视化入口，指向该次训练的权重和配置，并验证模型加载与 Overcooked-AI 原生渲染后，才算完成训练任务。保留已有模型入口，不覆盖。该目录只放各模型的可视化 Python 文件，视频、图片和其他产物存放在目录外。
+
+当前 PPO v1 已封存至 `frozen/v1-11-23/`，包含最终权重、原始训练配置、实际步数与 SHA-256 manifest，副本与源文件哈希一致。后续版本使用新目录，不覆盖该快照；`frozen/` 已加入 Git 忽略规则。该权重与 Greedy 训练，Stay 仅为评估条件。
+
+开始新任务时先读本文件与根目录 `AGENTS.md`。保持 PPO/DQN 的输入、奖励和评估预算可比；依赖变化同步 `pyproject.toml` 与 `uv.lock`。实验产物写入已忽略的 `runs/`，文档中记录使用的代码 commit、完整命令及验证结果。
