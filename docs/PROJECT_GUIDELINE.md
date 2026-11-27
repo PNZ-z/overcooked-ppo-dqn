@@ -12,6 +12,18 @@
 3. 在相同 wrapper、观测和奖励约定下实现 DQN。
 4. 完成多个训练种子的正式训练、奖励消融及队友变化 robustness 测试；视结果扩展到每次 1–3 million steps。
 
+## PPO v2 开发约定
+
+PPO v2 的后续开发统一放在 `src/ppov2/`，与 v1 实现分开。继续沿用现有 `runs/` 保存训练产物、`frozen/` 封存版本、`visualization/` 保存对应模型的可视化 Python 入口；不要覆盖 v1 权重。
+
+2026-11-27 已确认并实现第一轮 v2：保持 v1 的团队 shaping、Greedy 队友、64×64 Tanh MLP、seed 0 和 100,000 步预算，只新增上游熵系数调度 `0.2 → 0.1 / 300,000 步`。学习率 0.0003、gamma 0.99、GAE lambda 0.95、rollout 1024、batch 64、每批优化 10 轮、clip 0.2；shaping 仍在 100,000 步内降至 0。
+
+入口依次为 `python -B -m src.ppov2.train`、`python -B -m src.ppov2.evaluate`、`python -B -m src.ppov2.archive`。训练目录 `runs/ppo_v2_seed0/`，封存目录 `frozen/v2-11-27/`；可视化入口为 `visualization/ppo_v2.py` 和 `visualization/ppo_v2_greedy.py`。命令均从仓库根目录执行。
+
+训练日志逐局记录双方有效事件和奖励，逐 rollout 记录动作频次、熵系数及采样负对数概率的均值（熵估计，并非精确熵）。最终在 validation seeds 10000–10019 上比较 v2、v1 和 Greedy+Greedy。验收要求 PPO+Greedy 平均 sparse reward 严格超过 Greedy+Greedy，且至少 16/20 局有 PPO 自己的下锅、取汤或交付。两项都通过才标记通过；不达标时记录失败，不自行追加调参。
+
+本轮已完成 100,352 步训练、评估、封存和可视化验证，验收未通过：v2+Greedy 平均 179 分，Greedy+Greedy 为 180，v1+Greedy 为 200；v2 的有效贡献局数为 0/20，Stay/Random 下均为 0 分。最终熵系数 0.166549。详细配置、训练事件与局限见 [PPO v2 实验报告](experiments/2026-11-27_ppo_v2_entropy.md)。当前停止在该轮结果，没有自动追加调参。
+
 ## Wrapper 约定
 
 - 默认 `cramped_room`，每局 400 步；学习者固定玩家 0，队友固定玩家 1。两者从同一状态选动作，环境每次只推进一步。

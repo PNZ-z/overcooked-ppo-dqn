@@ -19,6 +19,35 @@ Training uses a Greedy teammate with linearly decaying team reward shaping.
 Evaluation freezes the model and reports sparse rewards against all three
 teammates. Use a fresh output path for each experiment. DQN training is pending.
 
+## PPO v2 entropy experiment
+
+PPO v2 code lives in `src/ppov2/`. It preserves v1's team shaping, MLP,
+Greedy training teammate, and 100,000-step budget. Its entropy coefficient
+decreases linearly from 0.2 to 0.1 over 300,000 steps. Training writes separate
+episode contribution and rollout action/entropy diagnostics.
+
+```powershell
+uv run python -B -m src.ppov2.train
+uv run python -B -m src.ppov2.evaluate
+uv run python -B -m src.ppov2.archive
+uv run python -B visualization/ppo_v2_greedy.py
+uv run python -B visualization/ppo_v2.py
+```
+
+Run these commands from the repository root. Outputs use `runs/ppo_v2_seed0/`
+and archives use `frozen/v2-11-27/`; existing outputs are never overwritten.
+Archive after evaluation. The visualization entries load the archived model;
+their optional `--mp4 runs/ppo_v2_seed0/replay.mp4` exports native graphics.
+
+The single-seed validation checks both a higher mean sparse reward than
+Greedy+Greedy and learner potting, soup pickup, or delivery in at least 16 of
+20 Greedy-teammate episodes. Completing the training budget alone does not
+mean these checks passed. Final test seeds remain reserved.
+
+The first v2 run completed 100,352 steps and failed both checks: 179 mean sparse
+reward against Greedy (baseline 180), with 0/20 active contribution episodes.
+See [the v2 experiment report](docs/experiments/2026-11-27_ppo_v2_entropy.md).
+
 ## PPO + Stay visualization
 
 ```powershell
