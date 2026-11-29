@@ -48,6 +48,23 @@ The first v2 run completed 100,352 steps and failed both checks: 179 mean sparse
 reward against Greedy (baseline 180), with 0/20 active contribution episodes.
 See [the v2 experiment report](docs/experiments/2026-11-27_ppo_v2_entropy.md).
 
+### PPO v2.5 layout experiment
+
+This experiment trains from scratch on `asymmetric_advantages` with the v2
+training settings. It evaluates the model with Greedy, Stay, and Random, and
+measures Greedy+Greedy on the same layout and validation seeds.
+
+```powershell
+uv run python -B -m src.ppov2.layout_ablation train
+uv run python -B -m src.ppov2.layout_ablation evaluate
+uv run python -B -m src.ppov2.layout_ablation archive
+uv run python -B visualization/ppo_v2_5.py
+```
+
+The run is stored in `runs/ppo_v2_5_seed0/` and the archived model in
+`frozen/v2.5-11-27/`. The viewer defaults to Greedy and accepts `--teammate stay`
+or `--teammate random`.
+
 ## PPO v3 self-play and Greedy fine-tuning
 
 Run these stages in order from the repository root. The pretraining checkpoint

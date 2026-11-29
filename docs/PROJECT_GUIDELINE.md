@@ -3,6 +3,8 @@
 本文件是后续开发的持续维护记录。每次修改接口、实验约定或完成验证后，更新对应内容和待办；不得把计划写成已完成结果。
 依据：`docs/Project Proposal for CS 175.md`。当前忽略成员分工，按依赖顺序推进。
 
+截至 2026-11-29 的训练预算、PPO 结果与 DQN 待办见 [项目阶段成果](experiments/2026-11-29_ppo_results_summary.md)。
+
 ## 目标与执行顺序
 
 比较 PPO 与 DQN 在 Overcooked-AI 中的合作表现，以及固定训练队友换成其他策略后表现的变化。
@@ -24,9 +26,47 @@ PPO v2 的后续开发统一放在 `src/ppov2/`，与 v1 实现分开。继续�
 
 本轮已完成 100,352 步训练、评估、封存和可视化验证，验收未通过：v2+Greedy 平均 179 分，Greedy+Greedy 为 180，v1+Greedy 为 200；v2 的有效贡献局数为 0/20，Stay/Random 下均为 0 分。最终熵系数 0.166549。详细配置、训练事件与局限见 [PPO v2 实验报告](experiments/2026-11-27_ppo_v2_entropy.md)。当前停止在该轮结果，没有自动追加调参。
 
+v2.5 在相同训练设置下把地图换为 `asymmetric_advantages`。该轮已经评估并封存。PPO + Greedy 得 140 分，双 Greedy 得 240 分，有效贡献 0/20 局。训练中的下锅次数增加，但最终策略与 Greedy 搭档时没有执行 Interact。详见 [v2.5 布局实验报告](experiments/2026-11-27_ppo_v2_5_layout.md)。
+
 ## PPO v3 自博弈与微调
 
 v3 在 `cramped_room` 先做共享策略自博弈，冻结后直接换 Greedy 等队友做验证，再从同一权重开始固定 Greedy 微调。两阶段各实际运行 100,352 环境步。微调后 PPO + Greedy 从 20 分升到 191 分，超过同图双 Greedy 的 180 分，PPO 20/20 局有效贡献，平均下锅 8.75 次。换成 Stay 和 Random 仍分别只有 0、1 分。见 [v3 实验报告](experiments/2026-11-28_ppo_v3_selfplay.md)。
+
+### PPO v3 + Stay 反向课程
+
+从 `frozen/v3-11-28/selfplay/final_model.zip` 恢复自博弈权重和优化器，队友全程 Stay。课程依次从熟汤、锅里已有两颗洋葱、标准空锅开局。后两阶段约四分之一的训练回合从上一级复习。两个辅助阶段在学习者首次交付时结束回合，空厨房阶段保留 400 步。已有熟汤阶段于 16,384 环境步通过，两颗洋葱阶段于 24,576 步通过，未触发手持熟汤的备用阶段。
+
+seed 0 微调 65,536 步后完成确定性验收。标准空厨房由 PPO 独立交付 9 份汤，得 180 分，超过 40 分要求。20 个未用于训练的开局姿势共有 18 局交付，均分 162，高于父模型的 0 分，达到 18/20 要求。这一结果衡量 Stay 条件下的独立做菜能力，保留为单独训练条件。Greedy 训练后换队友的鲁棒性使用原有实验口径。
+
+训练入口为 `uv run python -B -m src.ppov3.stay_curriculum`，逐阶段记录位于 `runs/ppo_v3_stay_curriculum_seed0/curriculum_progress.jsonl`，封存目录为 `frozen/v3-11-28/stay_curriculum/`。运行 `uv run python -B visualization/ppo_v3_stay_curriculum.py` 播放标准空厨房回合。
+
+用这份冻结权重在标准开局配对 Greedy、Stay、Random，各用 20 个 validation seeds（`10000–10019`）。团队均分依次为 43、180、45，PPO 本人交付均分为 34、180、45。逐局结果位于 `runs/ppo_v3_stay_curriculum_seed0/pairing_evaluation.csv`。
+
+### PPO 3.5-rs 出餐堵路惩罚
+
+从反向课程的同一冻结权重和优化器分出两组。固定 Greedy 队友、`cramped_room`、seed 0 和 100,000 步预算，沿用熵系数和事件 shaping 调度。PPO 未端熟汤、队友端熟汤且 PPO 连续站在唯一出餐格时，实验组从第 3 步开始每步扣 0.05 分，对照组扣 0 分。离开格子或不再满足端汤条件时，连续步数清零。
+
+用 `uv run python -B -m src.ppov3.reward_shaping rs` 训练实验组，参数换成 `control` 训练对照组。两组冻结后分别配对 Greedy、Stay、Random，各运行 20 局，比较真实交付分和挡住端汤队友的步数，再用原来的 20 个留出开局复测 Stay。训练输出在 `runs/ppo_v3_5_rs_seed0/`，封存在 `frozen/v3.5-rs-11-28/`。可视化入口为 `visualization/ppo_v3_5_rs.py` 和 `visualization/ppo_v3_5_rs_control.py`。
+
+两组各实际训练 100,352 步。惩罚组在 Greedy、Stay、Random 下的团队均分为 206、0、0，对照组为 200、0、5。配对 Greedy 时，父模型平均堵路 177 步，惩罚组为 4.8 步，对照组为 0 步。两组都没有保留独立做菜能力，20 个留出的 Stay 开局均未交付。单训练种子的这轮对照没有观察到惩罚带来的额外堵路改善。
+
+### PPO 3.5-mix 与 3.5-st 能力保留实验
+
+两组都从反向课程权重继续训练，沿用 PPO 的奖励、熵系数和事件 shaping 调度，堵路惩罚为 0。3.5-mix 每局开场以 70% 概率选择 Greedy、30% 选择 Stay，上限 100,352 步。3.5-st 固定 Greedy，上限 25,600 步，在 1,024、3,072 步及每 5,120 步检查表现。
+
+以 8 个 Greedy 开发种子和 6 个已知 Stay 起点筛选 checkpoint。Stay 标准开局须至少 40 分，6 个开发起点中至少 5 个成功交付。满足 Stay 开发门槛的 checkpoint 以 Greedy 得分排序，Greedy 正式验证均分超过 180 分时可提前结束。选定后再跑每种队友的 20 局标准验证，以及 Stay 的 20 个留出起点。混合训练作为单独实验条件，原固定 Greedy 队友切换对照继续保留。
+
+训练入口为 `uv run python -B -m src.ppov3.fine_tuning mix` 和 `uv run python -B -m src.ppov3.fine_tuning st`。可视化入口分别为 `visualization/ppo_v3_5_mix.py` 和 `visualization/ppo_v3_5_st.py`，封存目录分别为 `frozen/v3.5-mix-11-28/` 与 `frozen/v3.5-st-11-28/`。
+
+seed 0 两组都未同时达标。mix 跑完 100,352 步，实际完成 160 局 Greedy、90 局 Stay，选中 5,120 步的权重。st 跑完 25,600 步，选中 1,024 步的权重。两者在 Greedy、Stay、Random 的最终团队均分分别为 17、180、38 和 19、180、41，Stay 留出起点均为 17/20 局出餐。mix 的 Greedy 开发分最高为 200（71,680 步），st 最高为 180（20,480 步），两个当时的 Stay 标准开局均为 0 分。训练曲线与逐局结果分别在各自运行目录的 `checkpoint_validation.jsonl` 和 `evaluation.csv`。
+
+### PPO 3.5-random 对照
+
+3.5-random 沿用 mix 的父权重、训练设置和评估口径，将每局的 70% Greedy 概率替换为 70% Random，保留 30% Stay。训练 seed 0 的 250 个完整回合与 mix 逐局对应，实际为 160 局 Random、90 局 Stay。Greedy 参与 checkpoint 筛选和冻结评估，训练采样只使用 Random 与 Stay。
+
+选中 92,160 步的权重，Greedy、Stay、Random 团队均分为 119、180、114，Stay 留出起点 20/20 局出餐、均分 144。对比同样跑满 100,352 步的权重，random 为 32、180、128，mix 为 187、0、25。random 的满预算权重在 Stay 留出起点仍为 20/20 局出餐、均分 180，mix 为 0/20。该对照记录的是单个训练种子的结果。
+
+训练入口为 `uv run python -B -m src.ppov3.fine_tuning random --random-probability 0.7`，可视化入口为 `visualization/ppo_v3_5_random.py`。选中权重封存于 `frozen/v3.5-random-11-29/`，两个版本跑满预算的补充评估分别在对应运行目录的 `full_budget_pairings/`。
 
 ## Wrapper 约定
 
