@@ -86,9 +86,10 @@ def summarize(rows):
     return result
 
 
-def assess(baseline_mean, candidate_mean, active_episodes, episodes=20):
+def assess(baseline_mean, candidate_mean, active_episodes, episodes=20, *, model_version="v2"):
+    score_key = "v2_mean_sparse_reward" if model_version == "v2" else "candidate_mean_sparse_reward"
     return {"baseline_mean_sparse_reward": baseline_mean,
-            "v2_mean_sparse_reward": candidate_mean,
+            score_key: candidate_mean,
             "beats_baseline": candidate_mean > baseline_mean,
             "active_episodes": active_episodes, "episodes": episodes,
             "required_active_episodes": 16,

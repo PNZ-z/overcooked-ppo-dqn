@@ -48,6 +48,29 @@ The first v2 run completed 100,352 steps and failed both checks: 179 mean sparse
 reward against Greedy (baseline 180), with 0/20 active contribution episodes.
 See [the v2 experiment report](docs/experiments/2026-11-27_ppo_v2_entropy.md).
 
+## PPO v3 self-play and Greedy fine-tuning
+
+Run these stages in order from the repository root. The pretraining checkpoint
+is evaluated with Greedy before fine-tuning starts. Both phase checkpoints are
+evaluated with Greedy, Stay, and Random on the same validation seeds.
+
+```powershell
+uv run python -B -m src.ppov3 selfplay
+uv run python -B -m src.ppov3 evaluate-selfplay
+uv run python -B -m src.ppov3 finetune
+uv run python -B -m src.ppov3 evaluate-final
+uv run python -B -m src.ppov3 archive
+uv run python -B visualization/ppo_v3_selfplay.py --teammate greedy
+uv run python -B visualization/ppo_v3_greedy.py
+```
+
+The runs are in `runs/ppo_v3_seed0/`, and the two frozen checkpoints are in
+`frozen/v3-11-28/`. The self-play viewer uses the shared PPO policy for both
+players when run without `--teammate`.
+
+See [the PPO v3 experiment report](docs/experiments/2026-11-28_ppo_v3_selfplay.md)
+for the phase-by-phase contribution and teammate-swap results.
+
 ## PPO + Stay visualization
 
 ```powershell

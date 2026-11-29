@@ -15,9 +15,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-def show_model(model_directory, title):
+def show_model(model_directory, title, *, default_teammate="stay", allow_selfplay=False):
     parser = argparse.ArgumentParser(description=title)
-    parser.add_argument("--teammate", choices=("stay", "greedy", "random"), default="stay")
+    teammates = ("stay", "greedy", "random")
+    if allow_selfplay:
+        teammates += ("selfplay",)
+    parser.add_argument("--teammate", choices=teammates, default=default_teammate)
     parser.add_argument("--seed", type=int, default=10_000)
     parser.add_argument("--fps", type=int, default=10)
     parser.add_argument("--mp4", type=Path, help="Export instead of opening a window")
@@ -31,6 +34,7 @@ def show_model(model_directory, title):
         os.environ["SDL_VIDEODRIVER"] = "dummy"
 
     import pygame
+    from overcooked_ai_py.mdp.actions import Action
     from overcooked_ai_py.visualization.state_visualizer import StateVisualizer
     from stable_baselines3 import PPO
     from stable_baselines3.common.utils import check_for_correct_spaces
@@ -40,8 +44,9 @@ def show_model(model_directory, title):
     pygame.init()
     config = json.loads((model_directory / "config.json").read_text(encoding="utf-8"))
     model = PPO.load(model_directory / "final_model.zip", device="cpu")
+    selfplay = args.teammate == "selfplay"
     env = SingleAgentOvercookedEnv(layout=config["layout"], horizon=config["horizon"],
-                                  teammate=args.teammate, shaping_weight=0.0)
+                                  teammate="stay" if selfplay else args.teammate, shaping_weight=0.0)
     visualizer = StateVisualizer(tile_size=80, is_rendering_hud=False,
                                  player_colors=["blue", "green"])
     writer = None
@@ -93,8 +98,13 @@ def show_model(model_directory, title):
                 if paused or finished:
                     continue
 
-            action = int(model.predict(obs, deterministic=True)[0])
-            obs, _, terminated, truncated, info = env.step(action)
+            if selfplay:
+                indices, _ = model.predict(env.encode_observations(), deterministic=True)
+                actions = tuple(Action.INDEX_TO_ACTION[int(i)] for i in indices)
+                _, terminated, truncated, info = env.advance_joint_action(actions)
+            else:
+                action = int(model.predict(obs, deterministic=True)[0])
+                obs, _, terminated, truncated, info = env.step(action)
             total_reward += info["sparse_reward"]
             finished = terminated or truncated
         print(f"Saved {args.mp4.resolve()}; sparse reward={total_reward}")

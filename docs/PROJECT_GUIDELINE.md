@@ -24,6 +24,10 @@ PPO v2 的后续开发统一放在 `src/ppov2/`，与 v1 实现分开。继续�
 
 本轮已完成 100,352 步训练、评估、封存和可视化验证，验收未通过：v2+Greedy 平均 179 分，Greedy+Greedy 为 180，v1+Greedy 为 200；v2 的有效贡献局数为 0/20，Stay/Random 下均为 0 分。最终熵系数 0.166549。详细配置、训练事件与局限见 [PPO v2 实验报告](experiments/2026-11-27_ppo_v2_entropy.md)。当前停止在该轮结果，没有自动追加调参。
 
+## PPO v3 自博弈与微调
+
+v3 在 `cramped_room` 先做共享策略自博弈，冻结后直接换 Greedy 等队友做验证，再从同一权重开始固定 Greedy 微调。两阶段各实际运行 100,352 环境步。微调后 PPO + Greedy 从 20 分升到 191 分，超过同图双 Greedy 的 180 分，PPO 20/20 局有效贡献，平均下锅 8.75 次。换成 Stay 和 Random 仍分别只有 0、1 分。见 [v3 实验报告](experiments/2026-11-28_ppo_v3_selfplay.md)。
+
 ## Wrapper 约定
 
 - 默认 `cramped_room`，每局 400 步；学习者固定玩家 0，队友固定玩家 1。两者从同一状态选动作，环境每次只推进一步。

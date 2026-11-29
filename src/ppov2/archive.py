@@ -1,5 +1,6 @@
 """Archive PPO v2 and verify the copied final model can be loaded."""
 
+from datetime import date
 import hashlib
 import json
 from pathlib import Path
@@ -28,8 +29,9 @@ def archive(run=None, destination=None):
             raise RuntimeError(f"Archive checksum mismatch: {name}")
         entries.append({"file": name, "sha256": digest, "bytes": target.stat().st_size})
     model = PPO.load(destination / "final_model.zip", device="cpu")
-    manifest = {"version": destination.name, "archive_date": "2026-11-27",
-                "source_directory": str(run.relative_to(ROOT)), "files": entries,
+    source_directory = run.relative_to(ROOT) if run.is_relative_to(ROOT) else run
+    manifest = {"version": destination.name, "archive_date": date.today().isoformat(),
+                "source_directory": str(source_directory), "files": entries,
                 "load_verified": True, "model_timesteps": model.num_timesteps,
                 "assessment": json.loads((run / "assessment.json").read_text(encoding="utf-8"))}
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

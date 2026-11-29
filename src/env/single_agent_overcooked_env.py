@@ -66,20 +66,20 @@ class SingleAgentOvercookedEnv(gym.Env):
 
 
     
-    def encode_observation(self):
+    def encode_observations(self):
         features_by_player = self.base_env.featurize_state_mdp(
             self.base_env.state
         )
-
-        learner_features = features_by_player[self.learner_idx]
 
         remaining_time = (
             self.horizon - self.base_env.state.timestep
         ) / self.horizon
 
-        return np.concatenate(
-            [learner_features, [remaining_time]]
-        ).astype(np.float32)
+        times = [remaining_time] * len(features_by_player)
+        return np.column_stack((features_by_player, times)).astype(np.float32)
+
+    def encode_observation(self):
+        return self.encode_observations()[self.learner_idx]
 
 
     def reset(self, seed=None, options=None):
@@ -145,9 +145,17 @@ class SingleAgentOvercookedEnv(gym.Env):
         joint_infos = [{}, {}]
         joint_infos[self.teammate_idx] = teammate_info
 
-        # 只推进一个时间步
+        reward, terminated, truncated, info = self.advance_joint_action(
+            tuple(joint_action), joint_infos
+        )
+        return self.encode_observation(), reward, terminated, truncated, info
+
+    def advance_joint_action(self, joint_action, joint_infos=None):
+        """Advance one physical kitchen step with both players' decisions."""
+        if self.episode_finished:
+            raise RuntimeError("Episode has ended. Call reset() before stepping.")
         _, sparse_reward, done, info = self.base_env.step(
-            tuple(joint_action),
+            joint_action,
             joint_agent_action_info=joint_infos
         )
 
@@ -164,14 +172,12 @@ class SingleAgentOvercookedEnv(gym.Env):
         truncated = False
         self.episode_finished = terminated or truncated
 
-        obs = self.encode_observation()
-
         # 保留每一步的原始奖励，评估时不要拿混合奖励代替它
         info["sparse_reward"] = float(sparse_reward)
         info["team_shaped_reward"] = float(team_shaped_reward)
         info["shaping_weight"] = self.shaping_weight
 
-        return obs, float(reward), terminated, truncated, info
+        return float(reward), terminated, truncated, info
 
 
 
