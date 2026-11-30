@@ -86,9 +86,10 @@ def summarize(rows):
     return result
 
 
-def assess(baseline_mean, candidate_mean, active_episodes, episodes=20):
+def assess(baseline_mean, candidate_mean, active_episodes, episodes=20, *, model_version="v2"):
+    score_key = "v2_mean_sparse_reward" if model_version == "v2" else "candidate_mean_sparse_reward"
     return {"baseline_mean_sparse_reward": baseline_mean,
-            "v2_mean_sparse_reward": candidate_mean,
+            score_key: candidate_mean,
             "beats_baseline": candidate_mean > baseline_mean,
             "active_episodes": active_episodes, "episodes": episodes,
             "required_active_episodes": 16,
@@ -97,15 +98,18 @@ def assess(baseline_mean, candidate_mean, active_episodes, episodes=20):
             "scope": "single training seed, validation seeds 10000-10019; not a final test"}
 
 
-def evaluate_run(run):
+def evaluate_run(run, *, include_v1=True):
     run = Path(run)
     outputs = [run / name for name in ("evaluation.csv", "comparison.json", "assessment.json")]
     if any(path.exists() for path in outputs):
         raise FileExistsError("Evaluation outputs already exist; refusing to overwrite")
     config = json.loads((run / "config.json").read_text(encoding="utf-8"))
+    model_version = config.get("model_version", "v2")
+    label = f"ppo_{model_version}"
     rows = evaluate_baseline(config)
-    rows += evaluate_ppo(ROOT / "frozen/v1-11-23/final_model.zip", "ppo_v1", config)
-    rows += evaluate_ppo(run / "final_model.zip", "ppo_v2", config)
+    if include_v1:
+        rows += evaluate_ppo(ROOT / "frozen/v1-11-23/final_model.zip", "ppo_v1", config)
+    rows += evaluate_ppo(run / "final_model.zip", label, config)
     with outputs[0].open("x", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -113,9 +117,9 @@ def evaluate_run(run):
     summary = summarize(rows)
     outputs[1].write_text(json.dumps(summary, indent=2), encoding="utf-8")
     baseline = next(s for s in summary if s["model"] == "greedy_greedy")
-    candidate = next(s for s in summary if (s["model"], s["teammate"]) == ("ppo_v2", "greedy"))
+    candidate = next(s for s in summary if (s["model"], s["teammate"]) == (label, "greedy"))
     assessment = assess(baseline["mean_sparse_reward"], candidate["mean_sparse_reward"],
-                        candidate["active_episodes"])
+                        candidate["active_episodes"], model_version=model_version)
     outputs[2].write_text(json.dumps(assessment, indent=2), encoding="utf-8")
     for group in summary:
         print(f'{group["model"]} + {group["teammate"]}: '

@@ -15,7 +15,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-def show_model(model_directory, title, default_teammate="stay", *, make_env=None, select_policy=None):
+def show_model(model_directory, title, default_teammate="stay", *,
+               allow_selfplay=False, make_env=None, select_policy=None):
     parser = argparse.ArgumentParser(description=title)
     teammates = ("stay", "greedy", "random", "greedy_wait50", "selfplay") if make_env is None else (default_teammate,)
     parser.add_argument("--teammate", choices=teammates, default=default_teammate)
@@ -32,22 +33,27 @@ def show_model(model_directory, title, default_teammate="stay", *, make_env=None
         os.environ["SDL_VIDEODRIVER"] = "dummy"
 
     import pygame
+    from overcooked_ai_py.mdp.actions import Action
     from overcooked_ai_py.visualization.state_visualizer import StateVisualizer
     from stable_baselines3 import DQN, PPO
     from stable_baselines3.common.utils import check_for_correct_spaces
 
     from src.env.single_agent_overcooked_env import SingleAgentOvercookedEnv
 
-    pygame.init()
     config = json.loads((model_directory / "config.json").read_text(encoding="utf-8"))
     algorithm = {"ppo": PPO, "dqn": DQN}[config.get("algorithm", "ppo")]
+    ppo_selfplay = args.teammate == "selfplay" and algorithm is PPO
+    if ppo_selfplay and not allow_selfplay:
+        parser.error("This PPO replay does not support self-play")
+    pygame.init()
     model = algorithm.load(model_directory / "final_model.zip", device="cpu")
     env = (make_env() if make_env is not None else
            SingleAgentOvercookedEnv(layout=config["layout"], horizon=config["horizon"],
-                                    teammate=args.teammate, shaping_weight=0.0))
+                                    teammate="stay" if ppo_selfplay else args.teammate,
+                                    shaping_weight=0.0))
     visualizer = StateVisualizer(tile_size=80, is_rendering_hud=False,
                                  player_colors=["blue", "green"])
-    if args.teammate == "selfplay":
+    if args.teammate == "selfplay" and not ppo_selfplay:
         env.partner_predict = lambda obs: model.predict(obs, deterministic=True)[0]
     writer = None
     screen = None
@@ -98,9 +104,14 @@ def show_model(model_directory, title, default_teammate="stay", *, make_env=None
                 if paused or finished:
                     continue
 
-            policy = model if select_policy is None else select_policy(env, model)
-            action = int(policy.predict(obs, deterministic=True)[0])
-            obs, _, terminated, truncated, info = env.step(action)
+            if ppo_selfplay:
+                indices, _ = model.predict(env.encode_observations(), deterministic=True)
+                actions = tuple(Action.INDEX_TO_ACTION[int(i)] for i in indices)
+                _, terminated, truncated, info = env.advance_joint_action(actions)
+            else:
+                policy = model if select_policy is None else select_policy(env, model)
+                action = int(policy.predict(obs, deterministic=True)[0])
+                obs, _, terminated, truncated, info = env.step(action)
             total_reward += info["sparse_reward"]
             finished = terminated or truncated
         print(f"Saved {args.mp4.resolve()}; sparse reward={total_reward}")

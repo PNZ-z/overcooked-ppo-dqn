@@ -125,7 +125,7 @@ class TrainingDiagnostics(BaseCallback):
 
 
 def train(output, total_timesteps=100_000, n_steps=1024, batch_size=64,
-          checkpoint_freq=25_000):
+          checkpoint_freq=25_000, *, layout="cramped_room", model_version="v2"):
     output = Path(output)
     if total_timesteps <= 0 or n_steps <= 1 or batch_size <= 1 or n_steps % batch_size:
         raise ValueError("Use positive timesteps and n_steps divisible by batch_size (>1)")
@@ -133,8 +133,8 @@ def train(output, total_timesteps=100_000, n_steps=1024, batch_size=64,
         raise ValueError("checkpoint_freq must be positive")
     output.mkdir(parents=True, exist_ok=False)
     config = {
-        "algorithm": "ppo", "model_version": "v2", "seed": 0,
-        "layout": "cramped_room", "teammate": "greedy", "horizon": 400,
+        "algorithm": "ppo", "model_version": model_version, "seed": 0,
+        "layout": layout, "teammate": "greedy", "horizon": 400,
         "total_timesteps": total_timesteps, "n_steps": n_steps, "batch_size": batch_size,
         "n_epochs": 10, "learning_rate": 3e-4, "gamma": 0.99, "gae_lambda": 0.95,
         "clip_range": 0.2, "vf_coef": 0.5, "max_grad_norm": 0.5,
@@ -153,7 +153,7 @@ def train(output, total_timesteps=100_000, n_steps=1024, batch_size=64,
             "src/human_aware_rl/ppo/ppo_rllib_client.py",
     }
     (output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
-    env = MetricsEnv()
+    env = MetricsEnv(layout=layout)
     diagnostics = TrainingDiagnostics(output)
     try:
         check_env(env, warn=True)
@@ -176,7 +176,7 @@ def train(output, total_timesteps=100_000, n_steps=1024, batch_size=64,
                    "parameter_count": sum(p.numel() for p in model.policy.parameters())}
         (output / "training_summary.json").write_text(json.dumps(summary, indent=2),
                                                        encoding="utf-8")
-        print(f"Saved PPO v2 to {output}", flush=True)
+        print(f"Saved PPO {model_version} to {output}", flush=True)
     finally:
         diagnostics.close()
         env.close()
