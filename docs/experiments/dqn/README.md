@@ -1,5 +1,7 @@
 # DQN 实验
 
+[DQN 实验进度](../../../src/DQN/PROGRESS.md)按顺序汇总已尝试的方案、主要结果和待完成的比较。
+
 训练入口是 [src/DQN/train.py](../../../src/DQN/train.py)，奖励和行为统计在 [src/DQN/rewards.py](../../../src/DQN/rewards.py)。[合作评估入口](../../../src/DQN/experiments/soup_cooperation.py)使用补料、开火和送餐三个冻结模型，并按厨房状态切换蓝色的控制策略。
 
 ## 当前验证结果
