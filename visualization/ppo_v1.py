@@ -15,9 +15,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-def show_model(model_directory, title):
+def show_model(model_directory, title, default_teammate="stay", *, make_env=None, select_policy=None):
     parser = argparse.ArgumentParser(description=title)
-    parser.add_argument("--teammate", choices=("stay", "greedy", "random"), default="stay")
+    teammates = ("stay", "greedy", "random", "greedy_wait50", "selfplay") if make_env is None else (default_teammate,)
+    parser.add_argument("--teammate", choices=teammates, default=default_teammate)
     parser.add_argument("--seed", type=int, default=10_000)
     parser.add_argument("--fps", type=int, default=10)
     parser.add_argument("--mp4", type=Path, help="Export instead of opening a window")
@@ -32,18 +33,22 @@ def show_model(model_directory, title):
 
     import pygame
     from overcooked_ai_py.visualization.state_visualizer import StateVisualizer
-    from stable_baselines3 import PPO
+    from stable_baselines3 import DQN, PPO
     from stable_baselines3.common.utils import check_for_correct_spaces
 
     from src.env.single_agent_overcooked_env import SingleAgentOvercookedEnv
 
     pygame.init()
     config = json.loads((model_directory / "config.json").read_text(encoding="utf-8"))
-    model = PPO.load(model_directory / "final_model.zip", device="cpu")
-    env = SingleAgentOvercookedEnv(layout=config["layout"], horizon=config["horizon"],
-                                  teammate=args.teammate, shaping_weight=0.0)
+    algorithm = {"ppo": PPO, "dqn": DQN}[config.get("algorithm", "ppo")]
+    model = algorithm.load(model_directory / "final_model.zip", device="cpu")
+    env = (make_env() if make_env is not None else
+           SingleAgentOvercookedEnv(layout=config["layout"], horizon=config["horizon"],
+                                    teammate=args.teammate, shaping_weight=0.0))
     visualizer = StateVisualizer(tile_size=80, is_rendering_hud=False,
                                  player_colors=["blue", "green"])
+    if args.teammate == "selfplay":
+        env.partner_predict = lambda obs: model.predict(obs, deterministic=True)[0]
     writer = None
     screen = None
     total_reward = 0.0
@@ -93,7 +98,8 @@ def show_model(model_directory, title):
                 if paused or finished:
                     continue
 
-            action = int(model.predict(obs, deterministic=True)[0])
+            policy = model if select_policy is None else select_policy(env, model)
+            action = int(policy.predict(obs, deterministic=True)[0])
             obs, _, terminated, truncated, info = env.step(action)
             total_reward += info["sparse_reward"]
             finished = terminated or truncated

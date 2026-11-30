@@ -6,6 +6,7 @@ from overcooked_ai_py.mdp.actions import Action
 from overcooked_ai_py.agents.agent import GreedyHumanModel
 from overcooked_ai_py.mdp.overcooked_mdp import OvercookedGridworld
 from overcooked_ai_py.mdp.overcooked_env import OvercookedEnv
+from src.env.teammates import GreedyWait50
 
 # 规定玩家0为学习的agent 1为greedy
 def make_greedy_teammate(mlam):
@@ -23,11 +24,13 @@ class SingleAgentOvercookedEnv(gym.Env):
         super().__init__()
         if not isinstance(horizon, int) or horizon <= 0:
             raise ValueError("horizon must be a positive integer")
-        if teammate not in ("greedy", "stay", "random"):
-            raise ValueError("teammate must be greedy, stay, or random")
+        if teammate not in ("greedy", "greedy_wait50", "stay", "random", "selfplay"):
+            raise ValueError(f"Unknown teammate: {teammate}")
         if not np.isfinite(shaping_weight) or shaping_weight < 0:
             raise ValueError("shaping_weight must be finite and nonnegative")
         self.teammate_policy = teammate
+        self.partner_predict = None
+        self.record_partner_transition = False
         self._teammate_rng = np.random.RandomState()
 
         self.horizon = horizon
@@ -41,9 +44,12 @@ class SingleAgentOvercookedEnv(gym.Env):
         )
 
         # 复用 run_greedy 的 planner 初始化方式
-        self.teammate = (
-            teammate_factory(self.base_env.mlam) if teammate == "greedy" else None
-        )
+        if teammate == "greedy_wait50":
+            self.teammate = GreedyWait50(self.base_env.mlam)
+        else:
+            self.teammate = (
+                teammate_factory(self.base_env.mlam) if teammate == "greedy" else None
+            )
 
         self.action_space = Discrete(len(Action.ALL_ACTIONS))
 
@@ -66,12 +72,12 @@ class SingleAgentOvercookedEnv(gym.Env):
 
 
     
-    def encode_observation(self):
+    def encode_observation(self, player_index=0):
         features_by_player = self.base_env.featurize_state_mdp(
             self.base_env.state
         )
 
-        learner_features = features_by_player[self.learner_idx]
+        learner_features = features_by_player[player_index]
 
         remaining_time = (
             self.horizon - self.base_env.state.timestep
@@ -119,7 +125,14 @@ class SingleAgentOvercookedEnv(gym.Env):
 
         learner_action = Action.INDEX_TO_ACTION[int(action_index)]
 
-        if self.teammate_policy == "stay":
+        if self.teammate_policy == "selfplay":
+            partner_obs = self.encode_observation(self.teammate_idx)
+            if self.partner_predict is None:
+                raise RuntimeError("Bind the shared policy before stepping selfplay")
+            partner_action = int(self.partner_predict(partner_obs))
+            teammate_action = Action.INDEX_TO_ACTION[partner_action]
+            teammate_info = {}
+        elif self.teammate_policy == "stay":
             teammate_action, teammate_info = Action.STAY, {}
         elif self.teammate_policy == "random":
             teammate_action = Action.INDEX_TO_ACTION[
@@ -167,6 +180,8 @@ class SingleAgentOvercookedEnv(gym.Env):
         obs = self.encode_observation()
 
         # 保留每一步的原始奖励，评估时不要拿混合奖励代替它
+        if self.record_partner_transition:
+            info["partner_transition"] = (partner_obs, partner_action, self.encode_observation(self.teammate_idx))
         info["sparse_reward"] = float(sparse_reward)
         info["team_shaped_reward"] = float(team_shaped_reward)
         info["shaping_weight"] = self.shaping_weight
