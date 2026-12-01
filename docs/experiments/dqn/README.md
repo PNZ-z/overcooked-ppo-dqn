@@ -4,7 +4,11 @@
 
 训练入口是 [src/DQN/train.py](../../../src/DQN/train.py)，奖励和行为统计在 [src/DQN/rewards.py](../../../src/DQN/rewards.py)。[合作评估入口](../../../src/DQN/experiments/soup_cooperation.py)使用补料、开火和送餐三个冻结模型，并按厨房状态切换蓝色的控制策略。
 
-## 当前验证结果
+## 单网络协作模型
+
+本轮封存的原始动作 Double DQN 在历史 20 个开局上配 Greedy、Stay、Random 分别得到 **218、180、171**。标准开局的独立 50-seed 测试为 **218、180、170.8**。模型、示范对照、逐局比较、完整回放及复现入口见[训练与冻结评估](coordination.md)。
+
+## 历史三模型验证结果
 
 在 `cramped_room` 的 20 个空锅开局中，每局 400 步。绿色 Stay 时，蓝色每局独立送达 6 份。搭配 Greedy 时团队均分 30，蓝色送达 5 份、绿色送达 25 份，份数按 20 局合计。相同开局下，蓝色 Stay、绿色 Greedy 的团队均分为 53。搭配 Random 时团队均分 18，18 份得分汤均由蓝色送达。这些结果来自同一组冻结权重。
 
