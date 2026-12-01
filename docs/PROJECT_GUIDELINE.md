@@ -3,7 +3,7 @@
 本文件是后续开发的持续维护记录。每次修改接口、实验约定或完成验证后，更新对应内容和待办；不得把计划写成已完成结果。
 依据：`docs/Project Proposal for CS 175.md`。当前忽略成员分工，按依赖顺序推进。
 
-截至 2026-11-29 的训练预算、PPO 结果与 DQN 待办见 [项目阶段成果](experiments/2026-11-29_ppo_results_summary.md)。
+截至 2026-11-29 的训练预算、PPO 结果与 DQN 待办见 [项目阶段成果](experiments/2026-11-29_ppo_results_summary.md)。2026-12-01 已完成示范辅助 Double DQN 的三训练种子实验、原有开局配对验证、冻结后 20000–20049 标准开局测试及未训练慢 Greedy 的队友更换测试。该训练条件单列于 [DQN 协作实验](experiments/dqn/coordination.md)；同观测、同预算的算法比较仍待完成。
 
 ## 目标与执行顺序
 

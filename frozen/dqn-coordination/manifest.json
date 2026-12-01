@@ -1,0 +1,48 @@
+{
+  "kind": "learned",
+  "file": "model.pt",
+  "sha256": "ac1631808d6662b944d7c0e17c5fddf788aa6d5f7c733c5ea395998dd78520cb",
+  "base_git": "218098a6d055ede59dd798e837a798cbc6c6547f",
+  "layout": "cramped_room",
+  "player": 0,
+  "horizon": 400,
+  "training_seed": 101,
+  "checkpoint_epoch_zero_based": 2,
+  "gradient_updates": 2400,
+  "kitchen_steps_at_checkpoint": 33600,
+  "synthetic_teacher_labels": 22000,
+  "episode_seed_range": [
+    300000,
+    2999999
+  ],
+  "selection_suite": "varied (10000-10019); preserve independent delivery, maximize weaker moving-partner mean",
+  "validation_means": {
+    "primitive13": {
+      "greedy": 218.0,
+      "stay": 180.0,
+      "random": 169.0
+    },
+    "primitive37": {
+      "greedy": 218.0,
+      "stay": 180.0,
+      "random": 168.0
+    },
+    "primitive101": {
+      "greedy": 218.0,
+      "stay": 180.0,
+      "random": 171.0
+    },
+    "stations7": {
+      "greedy": 206.0,
+      "stay": 180.0,
+      "random": 165.0
+    }
+  },
+  "python": "3.12.2",
+  "versions": {
+    "overcooked-ai": "2.0.0",
+    "stable-baselines3": "2.9.2",
+    "numpy": "1.26.4",
+    "torch": "2.15.0"
+  }
+}
