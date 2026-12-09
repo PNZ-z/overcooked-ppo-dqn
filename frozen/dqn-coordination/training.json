@@ -1,0 +1,82 @@
+{
+  "seed": 101,
+  "pipeline": false,
+  "teacher_episodes": 60,
+  "validation_cases": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "validation_first_seed": 7600,
+  "synthetic_labels": 22000,
+  "original_replay_size": 24000,
+  "validation": [
+    {
+      "epoch": 0,
+      "scores": {
+        "stay": 180.0,
+        "random": 158.0,
+        "greedy": 219.0
+      },
+      "samples": 24000,
+      "updates": 800
+    },
+    {
+      "epoch": 1,
+      "scores": {
+        "stay": 180.0,
+        "random": 164.0,
+        "greedy": 219.0
+      },
+      "samples": 28800,
+      "updates": 1600
+    },
+    {
+      "epoch": 2,
+      "scores": {
+        "stay": 180.0,
+        "random": 168.0,
+        "greedy": 219.0
+      },
+      "samples": 33600,
+      "updates": 2400
+    },
+    {
+      "epoch": 3,
+      "scores": {
+        "stay": 180.0,
+        "random": 167.0,
+        "greedy": 219.0
+      },
+      "samples": 38400,
+      "updates": 3200
+    },
+    {
+      "epoch": 4,
+      "scores": {
+        "stay": 180.0,
+        "random": 168.0,
+        "greedy": 219.0
+      },
+      "samples": 43200,
+      "updates": 4000
+    }
+  ]
+}
