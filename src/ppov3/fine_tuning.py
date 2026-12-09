@@ -16,7 +16,7 @@ from src.ppov2.archive import archive
 from src.ppov2.train import ROOT
 from src.ppov3.reward_shaping import PARENT_DIRECTORY, SEED, VALIDATION_SEEDS, ServingMetrics
 from src.ppov3.reward_shaping import ServingYieldEnv, evaluate, evaluate_pairings
-from src.ppov3.stay_curriculum import ONE_SOUP, REVIEW_POSES, evaluate as evaluate_stay, write_json
+from src.ppov3.stay_curriculum import ONE_SOUP, REVIEW_POSES, display_path, evaluate as evaluate_stay, write_json
 from src.ppov3.train import ENTROPY_HORIZON, ENV_CONFIG, ROLLOUT_STEPS, SHAPING_HORIZON, FineTuneEnv
 
 
@@ -101,7 +101,8 @@ def checkpoint_rank(result):
     return False, result["stay_dev_successes"], result["stay_standard"], result["greedy_dev_mean"]
 
 
-def train(variant, output, destination, steps, *, primary_probability):
+def train(variant, output, destination, steps, *, primary_probability,
+          parent_directory=PARENT_DIRECTORY, seed=SEED):
     if steps <= 0 or steps % ROLLOUT_STEPS:
         raise ValueError(f"--steps must be a positive multiple of {ROLLOUT_STEPS}")
     if not 0.0 <= primary_probability <= 1.0:
@@ -112,12 +113,13 @@ def train(variant, output, destination, steps, *, primary_probability):
     settings = VARIANTS[variant]
     primary_teammate = settings["primary_teammate"]
     label = f"ppo_v3_5_{variant}"
-    parent = PARENT_DIRECTORY / "final_model.zip"
-    manifest = json.loads((PARENT_DIRECTORY / "manifest.json").read_text(encoding="utf-8"))
+    parent_directory = Path(parent_directory)
+    parent = parent_directory / "final_model.zip"
+    manifest = json.loads((parent_directory / "manifest.json").read_text(encoding="utf-8"))
     parent_digest = hashlib.sha256(parent.read_bytes()).hexdigest()
     if parent_digest != next(entry["sha256"] for entry in manifest["files"] if entry["file"] == parent.name):
         raise RuntimeError("The Stay curriculum checkpoint does not match its frozen manifest")
-    parent_summary = json.loads((PARENT_DIRECTORY / "training_summary.json").read_text(encoding="utf-8"))
+    parent_summary = json.loads((parent_directory / "training_summary.json").read_text(encoding="utf-8"))
     offset = parent_summary["total_environment_steps"]
     output.mkdir(parents=True, exist_ok=False)
     checkpoints = output / "checkpoints"
@@ -128,13 +130,13 @@ def train(variant, output, destination, steps, *, primary_probability):
     checkpoint_rollouts.add(steps // ROLLOUT_STEPS)
     probe_steps = [rollouts * ROLLOUT_STEPS for rollouts in sorted(checkpoint_rollouts)]
     write_json(output / "config.json", {
-        **ENV_CONFIG, "algorithm": "ppo", "model_version": label, "seed": SEED,
+        **ENV_CONFIG, "algorithm": "ppo", "model_version": label, "seed": seed,
         "requested_environment_steps": steps, "probe_steps": probe_steps,
         "training_teammate_probabilities": {primary_teammate: primary_probability,
                                             "stay": round(1.0 - primary_probability, 10)},
         "greedy_probability": primary_probability if primary_teammate == "greedy" else 0.0,
         "serving_block_penalty_per_step": 0.0,
-        "initialize_from": str(parent.relative_to(ROOT)), "initialize_from_sha256": parent_digest,
+        "initialize_from": display_path(parent), "initialize_from_sha256": parent_digest,
         "environment_step_offset": offset, "greedy_baseline": GREEDY_BASELINE,
         "entropy_schedule": [0.2, 0.1, ENTROPY_HORIZON], "shaping_schedule": [1.0, 0.0, SHAPING_HORIZON],
         "development_greedy_seeds": DEV_GREEDY_SEEDS, "development_stay_poses": REVIEW_POSES,
@@ -144,7 +146,7 @@ def train(variant, output, destination, steps, *, primary_probability):
     training = EpisodeTeammateEnv(primary_probability, primary_teammate=primary_teammate)
     stay_probe = FineTuneEnv(**ENV_CONFIG, teammate="stay", shaping_weight=0.0)
     try:
-        model = PPO.load(parent, env=training, device="cpu", seed=SEED, verbose=0)
+        model = PPO.load(parent, env=training, device="cpu", seed=seed, verbose=0)
         metrics = FineTuneMetrics(output, offset, model.num_timesteps)
         best = None
         trained = 0
@@ -197,6 +199,9 @@ def main():
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--random-probability", type=float, choices=(0.7, 1.0),
                         help="Training probability of Random for the random variant")
+    parser.add_argument("--parent", type=Path, default=PARENT_DIRECTORY,
+                        help="Archived Stay curriculum directory with final_model.zip and manifest.json")
+    parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args()
     if args.variant == "random" and args.random_probability is None:
         parser.error("The random variant requires --random-probability 0.7 or 1.0")
@@ -204,11 +209,14 @@ def main():
         parser.error("--random-probability applies only to the random variant")
     settings = VARIANTS[args.variant]
     probability = args.random_probability if args.variant == "random" else settings["primary_probability"]
+    if args.seed != SEED and (args.run is None or args.archive is None):
+        parser.error("Pass --run and --archive explicitly for a non-default seed")
     run = args.run or ROOT / f"runs/ppo_v3_5_{args.variant}_seed0"
     archive_date = "11-29" if args.variant == "random" else "11-28"
     destination = args.archive or ROOT / f"frozen/v3.5-{args.variant}-{archive_date}"
     steps = args.steps if args.steps is not None else settings["rollouts"] * ROLLOUT_STEPS
-    train(args.variant, run.resolve(), destination.resolve(), steps, primary_probability=probability)
+    train(args.variant, run.resolve(), destination.resolve(), steps, primary_probability=probability,
+          parent_directory=args.parent.resolve(), seed=args.seed)
 
 
 if __name__ == "__main__":

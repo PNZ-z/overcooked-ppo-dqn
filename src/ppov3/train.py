@@ -91,7 +91,7 @@ class PhaseMetrics(BaseCallback):
                     stream.write(json.dumps(row) + "\n")
 
 
-def train_phase(run, phase, steps):
+def train_phase(run, phase, steps, seed=0):
     if phase not in ("selfplay", "greedy") or steps <= 0:
         raise ValueError("Select a valid phase and a positive environment-step budget")
     run = Path(run)
@@ -112,7 +112,7 @@ def train_phase(run, phase, steps):
     output.mkdir(parents=True, exist_ok=False)
     config = {
         **ENV_CONFIG, "algorithm": "ppo", "model_version": "v3", "phase": phase,
-        "teammate": phase, "seed": 0, "device": "cpu", "requested_environment_steps": steps,
+        "teammate": phase, "seed": seed, "device": "cpu", "requested_environment_steps": steps,
         "environment_step_offset": offset, "agent_samples_per_environment_step": 2 if self_play else 1,
         "rollout_steps_per_player": ROLLOUT_STEPS, "batch_size": 64, "n_epochs": 10,
         "learning_rate": 3e-4, "gamma": 0.99, "gae_lambda": 0.95, "clip_range": 0.2,
@@ -128,11 +128,11 @@ def train_phase(run, phase, steps):
            Monitor(FineTuneEnv(teammate="greedy", **ENV_CONFIG)))
     try:
         if self_play:
-            model = PPO("MlpPolicy", env, seed=0, device="cpu", n_steps=ROLLOUT_STEPS,
+            model = PPO("MlpPolicy", env, seed=seed, device="cpu", n_steps=ROLLOUT_STEPS,
                         batch_size=64, n_epochs=10, learning_rate=3e-4, gamma=0.99, gae_lambda=0.95,
                         clip_range=0.2, ent_coef=0.2, policy_kwargs={"net_arch": [64, 64]}, verbose=1)
         else:
-            model = PPO.load(parent, env=env, device="cpu", seed=0)
+            model = PPO.load(parent, env=env, device="cpu", seed=seed)
         slot_count = model.n_envs
         initial_epochs = model._n_updates
         model.learn(total_timesteps=steps * slot_count, reset_num_timesteps=True, callback=[

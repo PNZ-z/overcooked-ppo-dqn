@@ -68,6 +68,8 @@ seed 0 两组都未同时达标。mix 跑完 100,352 步，实际完成 160 局 
 
 训练入口为 `uv run python -B -m src.ppov3.fine_tuning random --random-probability 0.7`，可视化入口为 `visualization/ppo_v3_5_random.py`。选中权重封存于 `frozen/v3.5-random-11-29/`，两个版本跑满预算的补充评估分别在对应运行目录的 `full_budget_pairings/`。
 
+2026-12-09 起，`src.ppov3`、`src.ppov3.stay_curriculum`、`src.ppov3.fine_tuning` 均接受 `--seed`（默认 0），后两者另接受 `--parent` 指定上一阶段目录；非 0 种子应显式给出 `--run` 和 `--archive`，`fine_tuning` 缺少时直接报错，其余入口的默认路径指向 seed 0 的已有目录，会因目录已存在而拒绝运行。以 seed 0 重跑自博弈已与封存权重逐位一致。补训种子的完整命令见 [最终评估方案](experiments/2026-12-09_final_robustness_protocol.md)。同日完成 seed 1、2 的整条链训练，验证集团队均分分别为 88 / 180 / 133 和 82 / 180 / 101（Greedy / Stay / Random），三个种子的对照见该方案文档。
+
 ## Wrapper 约定
 
 - 默认 `cramped_room`，每局 400 步；学习者固定玩家 0，队友固定玩家 1。两者从同一状态选动作，环境每次只推进一步。
@@ -78,6 +80,8 @@ seed 0 两组都未同时达标。mix 跑完 100,352 步，实际完成 160 局 
 - 支持 `greedy`、`stay`、`random`；保留 `teammate_factory` 扩展 Greedy 类队友的能力。
 
 ## 必须补充的 Robustness 测试
+
+> 2026-12-09：最终报告的鲁棒性比较按 [最终评估方案](experiments/2026-12-09_final_robustness_protocol.md) 执行。该方案把预留的 test seeds 扩展为 `20000–20499`，并加入慢 Greedy 作为两种算法共同的未见队友；本节以下内容为最初约定，冲突时以该方案为准。
 
 先分别训练 **PPO + Greedy** 和 **DQN + Greedy**，再冻结每个 checkpoint，仅替换评估队友，禁止测试时继续训练。
 

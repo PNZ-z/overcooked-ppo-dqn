@@ -133,34 +133,44 @@ def evaluate(model, env, stage, cases, label):
     return rows
 
 
+def display_path(path):
+    """Record a path relative to the repository when possible, otherwise absolute."""
+    path = Path(path).resolve()
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def write_json(path, data):
     with path.open("x", encoding="utf-8") as stream:
         json.dump(data, stream, indent=2)
 
 
-def train(run, destination, max_steps):
+def train(run, destination, max_steps, parent=PARENT, seed=SEED):
     if max_steps <= 0 or max_steps % ROLLOUT_STEPS:
         raise ValueError(f"--steps must be a positive multiple of {ROLLOUT_STEPS}")
     if destination.exists():
         raise FileExistsError(destination)
     torch.set_num_threads(1)
-    parent_path = PARENT / "final_model.zip"
+    parent = Path(parent)
+    parent_path = parent / "final_model.zip"
     parent_hash = hashlib.sha256(parent_path.read_bytes()).hexdigest()
-    parent_summary = json.loads((PARENT / "training_summary.json").read_text(encoding="utf-8"))
+    parent_summary = json.loads((parent / "training_summary.json").read_text(encoding="utf-8"))
     parent_steps = parent_summary["total_environment_steps"]
     run.mkdir(parents=True, exist_ok=False)
     training = CurriculumEnv()
     probe = SingleAgentOvercookedEnv(**ENV_CONFIG, teammate="stay", shaping_weight=0.0)
     try:
-        model = PPO.load(parent_path, env=training, device="cpu", seed=SEED)
+        model = PPO.load(parent_path, env=training, device="cpu", seed=seed)
         parent_transitions = model.num_timesteps
         schedule = ContinueSchedules(training, parent_steps, parent_transitions)
         review = [(pose, Direction.NORTH) for pose in REVIEW_POSES]
         holdout = held_out_cases(probe.base_env.mdp)
         write_json(run / "config.json", {
             **ENV_CONFIG, "model_version": "v3_stay_curriculum", "algorithm": "ppo",
-            "seed": SEED, "teammate": "stay", "requested_environment_steps": max_steps,
-            "initialize_from": str(parent_path.relative_to(ROOT)), "initialize_from_sha256": parent_hash,
+            "seed": seed, "teammate": "stay", "requested_environment_steps": max_steps,
+            "initialize_from": display_path(parent_path), "initialize_from_sha256": parent_hash,
             "environment_step_offset": parent_steps, "block_steps": BLOCK_STEPS,
             "entropy_schedule": [0.2, 0.1, ENTROPY_HORIZON],
             "shaping_schedule": [1.0, 0.0, SHAPING_HORIZON],
@@ -246,8 +256,11 @@ def main():
     parser.add_argument("--run", type=Path, default=RUN)
     parser.add_argument("--archive", type=Path, default=DESTINATION)
     parser.add_argument("--steps", type=int, default=MAX_STEPS)
+    parser.add_argument("--parent", type=Path, default=PARENT,
+                        help="Directory holding the self-play final_model.zip and training_summary.json")
+    parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args()
-    train(args.run.resolve(), args.archive.resolve(), args.steps)
+    train(args.run.resolve(), args.archive.resolve(), args.steps, args.parent.resolve(), args.seed)
 
 
 if __name__ == "__main__":
