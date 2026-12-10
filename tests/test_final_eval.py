@@ -29,7 +29,7 @@ class FinalEvalTest(unittest.TestCase):
             self.assertFalse(any(name.startswith("greedy_wait") for name in SEEN[algorithm]))
         self.assertNotIn("greedy", SEEN["ppo"])
         self.assertIn("greedy", SEEN["dqn"])
-        self.assertEqual(sorted(seed for _algorithm, seed, _path in AGENTS.values()), [0, 1, 2, 13, 37, 101])
+        self.assertEqual(sorted(seed for _algorithm, seed, _path in AGENTS.values()), [0, 1, 2, 13, 37, 101, 101])
 
 
 if __name__ == "__main__":

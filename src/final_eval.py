@@ -46,9 +46,13 @@ AGENTS = {
     "ppo_s0": ("ppo", 0, "frozen/v3.5-random-11-29/final_model.zip"),
     "ppo_s1": ("ppo", 1, "frozen/v3.5-random-seed1/final_model.zip"),
     "ppo_s2": ("ppo", 2, "frozen/v3.5-random-seed2/final_model.zip"),
-    "dqn_s101": ("dqn", 101, "frozen/dqn-coordination/model.pt"),
+    # All three DQN seeds are retrained with the committed learned_train.py (protocol change log).
     "dqn_s13": ("dqn", 13, "frozen/dqn-coordination-seed13/model.pt"),
     "dqn_s37": ("dqn", 37, "frozen/dqn-coordination-seed37/model.pt"),
+    "dqn_s101": ("dqn", 101, "frozen/dqn-coordination-seed101/model.pt"),
+    # Supplementary: the DQN author's released seed-101 weights, trained by an earlier,
+    # uncommitted revision of learned_train.py. Reported beside the main comparison only.
+    "dqn_s101_release": ("dqn", 101, "frozen/dqn-coordination/model.pt"),
 }
 REFERENCES = {"floor": ("reference", None, None), "ceiling": ("reference", None, None)}
 

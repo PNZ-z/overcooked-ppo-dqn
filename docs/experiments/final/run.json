@@ -1,0 +1,105 @@
+{
+  "protocol": "docs/experiments/2026-12-09_final_robustness_protocol.md",
+  "finished_utc": "2026-12-10T03:02:25+00:00",
+  "layout": "cramped_room",
+  "horizon": 400,
+  "start": "standard",
+  "deterministic_actions": true,
+  "seeds": [
+    20000,
+    20499
+  ],
+  "split": "test",
+  "teammates": [
+    "greedy",
+    "stay",
+    "random",
+    "greedy_wait25",
+    "greedy_wait50",
+    "greedy_wait75"
+  ],
+  "wait_probabilities": {
+    "greedy_wait25": 0.25,
+    "greedy_wait50": 0.5,
+    "greedy_wait75": 0.75
+  },
+  "agents": {
+    "ppo_s0": {
+      "algorithm": "ppo",
+      "training_seed": 0,
+      "file": "C:\\Users\\Zhang\\Desktop\\code\\175\\proj\\overcooked-ppo-dqn\\frozen\\v3.5-random-11-29\\final_model.zip",
+      "sha256": "0668d6fdae0d681869c9fc84ba6269cad5529f334d449510490d0559d40bb3c4"
+    },
+    "ppo_s1": {
+      "algorithm": "ppo",
+      "training_seed": 1,
+      "file": "C:\\Users\\Zhang\\Desktop\\code\\175\\proj\\overcooked-ppo-dqn\\frozen\\v3.5-random-seed1\\final_model.zip",
+      "sha256": "9272bc8316484e2ae2d3581168c7c781bda132510a92c1f586ad82902a45829e"
+    },
+    "ppo_s2": {
+      "algorithm": "ppo",
+      "training_seed": 2,
+      "file": "C:\\Users\\Zhang\\Desktop\\code\\175\\proj\\overcooked-ppo-dqn\\frozen\\v3.5-random-seed2\\final_model.zip",
+      "sha256": "1c99901761eb66903fd05d92ba39c7b8d4104cdb070bfd89678b716a6913f5d7"
+    },
+    "dqn_s13": {
+      "algorithm": "dqn",
+      "training_seed": 13,
+      "file": "C:\\Users\\Zhang\\Desktop\\code\\175\\proj\\overcooked-ppo-dqn\\frozen\\dqn-coordination-seed13\\model.pt",
+      "sha256": "90a544f5ad5a9774edd4f3c413f89a6c35755e021cab36fd14781bdb968c0e9b"
+    },
+    "dqn_s37": {
+      "algorithm": "dqn",
+      "training_seed": 37,
+      "file": "C:\\Users\\Zhang\\Desktop\\code\\175\\proj\\overcooked-ppo-dqn\\frozen\\dqn-coordination-seed37\\model.pt",
+      "sha256": "8f9aa16514bd3fe3932a19cdce04b09da0a54b8d9d7e53cf0215b293ad4adea2"
+    },
+    "dqn_s101": {
+      "algorithm": "dqn",
+      "training_seed": 101,
+      "file": "C:\\Users\\Zhang\\Desktop\\code\\175\\proj\\overcooked-ppo-dqn\\frozen\\dqn-coordination-seed101\\model.pt",
+      "sha256": "c7a7cd87b93ed7a7fa73f63c009ef066c3732a271f96e45e0ac956125c503922"
+    },
+    "dqn_s101_release": {
+      "algorithm": "dqn",
+      "training_seed": 101,
+      "file": "C:\\Users\\Zhang\\Desktop\\code\\175\\proj\\overcooked-ppo-dqn\\frozen\\dqn-coordination\\model.pt",
+      "sha256": "ac1631808d6662b944d7c0e17c5fddf788aa6d5f7c733c5ea395998dd78520cb"
+    },
+    "floor": {
+      "algorithm": "reference",
+      "training_seed": null,
+      "file": null,
+      "sha256": null
+    },
+    "ceiling": {
+      "algorithm": "reference",
+      "training_seed": null,
+      "file": null,
+      "sha256": null
+    }
+  },
+  "seen_in_training": {
+    "ppo": [
+      "random",
+      "stay"
+    ],
+    "dqn": [
+      "greedy",
+      "random",
+      "stay"
+    ]
+  },
+  "episodes_written": 22509,
+  "elapsed_seconds": 1602.6,
+  "git": {
+    "commit": "cb2c7bb94ccb6d8a67ac251f0ca377e76e625165",
+    "dirty": true
+  },
+  "versions": {
+    "overcooked-ai": "2.0.0",
+    "stable-baselines3": "2.9.2",
+    "torch": "2.14.1",
+    "numpy": "1.26.4"
+  }
+}
