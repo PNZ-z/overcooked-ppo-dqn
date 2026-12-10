@@ -11,6 +11,7 @@ from stable_baselines3 import DQN, PPO
 from stable_baselines3.common.utils import check_for_correct_spaces
 
 from src.env.single_agent_overcooked_env import SingleAgentOvercookedEnv
+from src.env.teammates import GREEDY_WAIT_PROBABILITIES
 from src.ppov2.train import EVENTS, MetricsEnv
 from src.DQN.rewards import DQNRewardEnv
 
@@ -23,7 +24,7 @@ def main():
     parser.add_argument("--epsilon", type=float, default=0,
                         help="DQN only: per-player uniform exploration probability for a supplemental evaluation")
     parser.add_argument("--seed", type=int, default=10_000)
-    parser.add_argument("--teammates", nargs="+", choices=("greedy", "stay", "random", "greedy_wait50", "selfplay"),
+    parser.add_argument("--teammates", nargs="+", choices=("greedy", "stay", "random", *GREEDY_WAIT_PROBABILITIES, "selfplay"),
                         default=["greedy", "stay", "random"])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--config", type=Path, help="Defaults to config.json beside the model")

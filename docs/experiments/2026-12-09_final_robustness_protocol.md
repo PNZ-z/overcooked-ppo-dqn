@@ -40,9 +40,15 @@
 | PPO 3.5-random | 0 | 已封存 `frozen/v3.5-random-11-29/` | 已有 |
 | PPO 3.5-random | 1、2 | 整条链重训：v3 自博弈 → Stay 反向课程 → 70% Random + 30% Stay 微调 | 训练中 |
 | DQN 单网络协作 | 101 | 已封存 `frozen/dqn-coordination/` | 已有 |
-| DQN 单网络协作 | 13、37 | 按 `--all-dev-starts` 从零重训，与 101 用相同选点规则 | 待 DQN 负责同学确认后进行 |
+| DQN 单网络协作 | 13、37 | 在本机用仓库中的 DQN 代码按 `--all-dev-starts` 从零重训，与 101 用相同选点规则 | 待进行 |
 
 DQN 封存的 101 是从三个种子中挑出的最好一个，只拿 101 与 PPO 比较会偏向 DQN。seed 13 当初的内部开发集只有 4 个开局，重训时统一改为全部 20 个开局和开发 seeds 7600–7619。
+
+DQN 新种子的命令如下，选中的权重复制为 `frozen/dqn-coordination-seedN/model.pt`，即最终测试脚本读取的位置：
+
+```powershell
+uv run python -B -m src.DQN.learned_train --seed N --all-dev-starts --output runs/dqn/retrainN
+```
 
 PPO 新种子沿用 seed 0 的全部设置、开发种子和筛选门槛：
 
@@ -70,7 +76,7 @@ uv run python -B -m src.ppov3.fine_tuning random --random-probability 0.7 --seed
 | Greedy | **没见过** | 见过 | 只对 PPO 是未见队友，单独列出，不进入两边对比 |
 | 慢 Greedy，停步概率 0.25 / 0.5 / 0.75 | 没见过 | 没见过 | **共同未见队友，主比较** |
 
-慢 Greedy 每步独立以概率 p 选择 Stay，否则执行 Greedy；Greedy 的规划历史只在它实际行动时推进。现有 `GreedyWait50` 固定 p = 0.5，需要改为可传参，并保证 p = 0.5 时与现有实现逐局一致。普通 Greedy 视为 p = 0，用来画曲线的起点。
+慢 Greedy 每步独立以概率 p 选择 Stay，否则执行 Greedy；Greedy 的规划历史只在它实际行动时推进。实现为 `src/env/teammates.py` 的 `GreedyWait`，环境中的队友名为 `greedy_wait25`、`greedy_wait50`、`greedy_wait75`。原 `GreedyWait50` 保留为 p = 0.5 的子类；已核对改动前后 DQN 配 `greedy_wait50` 的 10 局队友轨迹、停步次数和得分逐步一致。普通 Greedy 视为 p = 0，用来画曲线的起点。
 
 所有队友固定为玩家 1，学习者固定为玩家 0。测试时不继续训练。
 
@@ -98,7 +104,7 @@ uv run python -B -m src.ppov3.fine_tuning random --random-probability 0.7 --seed
 标准化得分 = (团队分 − 地板) ÷ (天花板 − 地板)
 ```
 
-- **地板**：学习者全程 Stay、只有队友干活时的团队分。在同一测试种子上测，例如 Greedy 单干为 53 分量级，Stay、Random 为 0。
+- **地板**：学习者全程 Stay、只有队友干活时的团队分，在同一测试种子上测。标准开局下学习者的出生点正好占住唯一的取盘位，所以各种队友的地板实测都是 0，标准化得分等价于团队分 ÷ 天花板。DQN 历史记录里 Greedy 单干的 53 分来自轮换开局，不适用于这里。
 - **天花板**：DQN 使用的规则示范器配同一队友、同一测试种子时的团队分。
 - 结果可能略大于 1（超过示范器）或小于 0（学习者妨碍队友），不截断。
 
@@ -161,9 +167,9 @@ uv run python -B -m src.ppov3.fine_tuning random --random-probability 0.7 --seed
 
 - [x] PPO 训练链支持 `--seed` 和 `--parent`；seed 0 逐位复现已核对
 - [x] PPO seed 1、2 整条链训练与开发集选点（2026-12-09 完成，结果见下方）
-- [ ] DQN seed 13、37 按统一选点规则重训（待 DQN 负责同学确认）
-- [ ] 慢 Greedy 停步概率参数化，并核对 p = 0.5 与现有实现一致
-- [ ] 统一最终测试评估脚本，输出第 8 节格式；地板和天花板同步测量
+- [ ] DQN seed 13、37 按统一选点规则在本机重训
+- [x] 慢 Greedy 停步概率参数化；p = 0.5 与原实现逐步一致
+- [x] 统一最终测试脚本 `src/final_eval.py`，输出第 8 节格式；地板和天花板同步测量（见下方核对记录）
 - [ ] 运行最终测试，提交 CSV
 - [ ] notebook
 
@@ -184,6 +190,33 @@ G / S / R 依次为 Greedy、Stay、Random。
 - 微调过程中，各 checkpoint 的 Stay 开发表现剧烈波动。seed 1 的标准开局依次为 160、180、180、0、20、0、160、20、180、0、180；seed 2 也在 180 和 0 之间来回跳。"独立做菜"和"配合移动队友"两种能力在训练中互相挤占，最终选中哪个点受 checkpoint 间隔影响很大。这一点应写进报告的局限和讨论。
 
 权重封存于 `frozen/v3.5-random-seed1/`、`frozen/v3.5-random-seed2/`，课程阶段封存于 `frozen/v3-seedN/stay_curriculum/`，运行记录在 `runs/` 中对应的 `seedN` 目录。可视化入口为 `visualization/ppo_v3_5_random_seed1.py` 和 `visualization/ppo_v3_5_random_seed2.py`，已导出 seed 10000 配 Random 的回放，得分与评估 CSV 一致，分别为 180 和 120。
+
+## 最终测试脚本与核对（2026-12-09）
+
+`src/final_eval.py` 让每个学习者从标准开局作为玩家 0，配每种队友，确定性动作，每局 400 步，测试时不继续训练。地板（学习者不动）和天花板（规则示范器）在相同种子上一起运行，每行自动填入 `floor_score`、`ceiling_score`、`normalized_score`。
+
+- 种子默认 20000–20499；不加 `--allow-nontest` 时拒绝测试范围以外的种子，避免把核对结果误当最终测试。
+- Stay 队友下整局确定，只保留 1 局，但会再跑第 2 个种子，确认结果完全相同。
+- 按"模型 × 队友"分进程运行；每局单独 reset 种子，结果与进程数和运行顺序无关。
+- `run.json` 记录每份权重的 SHA-256、代码提交、依赖版本和种子范围；运行前后会核对权重哈希没有变化。
+
+已完成的核对：
+
+| 核对 | 范围 | 结果 |
+| --- | --- | --- |
+| DQN seed 101 对照 DQN 归档的逐局结果 `coordination_episodes.csv` | 20000–20049，Greedy、Stay、Random、慢 Greedy 0.5，共 151 局 | 团队分、双方得分、双方下锅、取汤 6 个字段全部一致 |
+| PPO seed 0 对照封存的 `evaluation.csv` | 10000–10019 验证种子，Greedy、Stay、Random，共 41 局 | 团队分、双方得分、Interact 次数、双方下锅全部一致 |
+| 运行顺序无关 | 从 20025 起单独重跑 10 个种子 × 3 种队友 | 90 局与连续运行的结果逐字段一致 |
+
+核对时的天花板（规则示范器）在 20000–20049 上为 Greedy 218、Stay 180、Random 170.4、慢 Greedy 0.5 为 180.4。
+
+完整的最终测试命令（权重齐全后，从仓库根目录运行）：
+
+```powershell
+uv run python -B -m src.final_eval --output runs/final_eval/test --workers 6
+```
+
+缺少某份权重时脚本会列出路径并停止；可用 `--agents` 只跑已有的模型。
 
 ## 变更记录
 

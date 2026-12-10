@@ -6,7 +6,7 @@ from overcooked_ai_py.mdp.actions import Action
 from overcooked_ai_py.agents.agent import GreedyHumanModel
 from overcooked_ai_py.mdp.overcooked_mdp import OvercookedGridworld
 from overcooked_ai_py.mdp.overcooked_env import OvercookedEnv
-from src.env.teammates import GreedyWait50
+from src.env.teammates import GREEDY_WAIT_PROBABILITIES, GreedyWait
 
 # 规定玩家0为学习的agent 1为greedy
 def make_greedy_teammate(mlam):
@@ -24,7 +24,7 @@ class SingleAgentOvercookedEnv(gym.Env):
         super().__init__()
         if not isinstance(horizon, int) or horizon <= 0:
             raise ValueError("horizon must be a positive integer")
-        if teammate not in ("greedy", "greedy_wait50", "stay", "random", "selfplay"):
+        if teammate not in ("greedy", "stay", "random", "selfplay", *GREEDY_WAIT_PROBABILITIES):
             raise ValueError(f"Unknown teammate: {teammate}")
         if not np.isfinite(shaping_weight) or shaping_weight < 0:
             raise ValueError("shaping_weight must be finite and nonnegative")
@@ -44,8 +44,8 @@ class SingleAgentOvercookedEnv(gym.Env):
         )
 
         # 复用 run_greedy 的 planner 初始化方式
-        if teammate == "greedy_wait50":
-            self.teammate = GreedyWait50(self.base_env.mlam)
+        if teammate in GREEDY_WAIT_PROBABILITIES:
+            self.teammate = GreedyWait(self.base_env.mlam, GREEDY_WAIT_PROBABILITIES[teammate])
         else:
             self.teammate = (
                 teammate_factory(self.base_env.mlam) if teammate == "greedy" else None

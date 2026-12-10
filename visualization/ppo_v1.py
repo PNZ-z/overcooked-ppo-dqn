@@ -15,10 +15,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+from src.env.teammates import GREEDY_WAIT_PROBABILITIES
+
+
 def show_model(model_directory, title, default_teammate="stay", *,
                allow_selfplay=False, make_env=None, select_policy=None):
     parser = argparse.ArgumentParser(description=title)
-    teammates = ("stay", "greedy", "random", "greedy_wait50", "selfplay") if make_env is None else (default_teammate,)
+    teammates = ("stay", "greedy", "random", *GREEDY_WAIT_PROBABILITIES, "selfplay") if make_env is None else (default_teammate,)
     parser.add_argument("--teammate", choices=teammates, default=default_teammate)
     parser.add_argument("--seed", type=int, default=10_000)
     parser.add_argument("--fps", type=int, default=10)
