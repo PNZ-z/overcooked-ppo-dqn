@@ -16,7 +16,7 @@
 
 ### 第一层（主结论）：成品策略在共同未见队友上的鲁棒性
 
-比较 PPO 3.5-random 与 DQN 单网络协作模型，各自训练流程不变。共同未见队友是慢 Greedy 系列，见第 4 节。
+比较 PPO 3.5-random 与 DQN 单网络协作模型，各自训练流程不变。共同未见队友是慢 Greedy 系列，见第 4 节；但 DQN 见过慢 Greedy 所基于的普通 Greedy，这个对比对 DQN 有利，不完全严谨（第 9 节）。
 
 两边的训练条件差异必须在报告中原样列出（第 7 节表格）。结论只能写成"这两个成品策略的鲁棒性不同"，不能推广为"DQN/PPO 这个算法更鲁棒"。
 
@@ -74,7 +74,7 @@ uv run python -B -m src.ppov3.fine_tuning random --random-probability 0.7 --seed
 | Stay | 见过 | 见过 | 见过的参考 |
 | Random | 见过 | 见过 | 见过的参考 |
 | Greedy | **没见过** | 见过 | 只对 PPO 是未见队友，单独列出，不进入两边对比 |
-| 慢 Greedy，停步概率 0.25 / 0.5 / 0.75 | 没见过 | 没见过 | **共同未见队友，主比较** |
+| 慢 Greedy，停步概率 0.25 / 0.5 / 0.75 | 没见过（也没见过任何 Greedy） | 没见过，但见过它所基于的普通 Greedy | **共同未见队友，主比较**（对 DQN 有利，见第 9 节） |
 
 慢 Greedy 每步独立以概率 p 选择 Stay，否则执行 Greedy；Greedy 的规划历史只在它实际行动时推进。实现为 `src/env/teammates.py` 的 `GreedyWait`，环境中的队友名为 `greedy_wait25`、`greedy_wait50`、`greedy_wait75`。原 `GreedyWait50` 保留为 p = 0.5 的子类；已核对改动前后 DQN 配 `greedy_wait50` 的 10 局队友轨迹、停步次数和得分逐步一致。普通 Greedy 视为 p = 0，用来画曲线的起点。
 
@@ -162,6 +162,7 @@ uv run python -B -m src.ppov3.fine_tuning random --random-probability 0.7 --seed
 - 只测试 `cramped_room` 一张地图和规则类队友，没有人类数据。
 - 评估开局固定为标准开局，500 个种子只改变队友的随机性，不改变初始场景。
 - 慢 Greedy 是对 Greedy 的一种特定扰动，不能代表所有类型的陌生队友。
+- **慢 Greedy 对两边的陌生程度不同，鲁棒性下降的对比不完全严谨。**慢 Greedy 只是在普通 Greedy 上随机插入停步，决策和路线都与 Greedy 相同；DQN 的示范数据里包含普通 Greedy，对 DQN 来说它只是熟悉队友的一个扰动版本，而 PPO 训练中从未见过任何 Greedy 类队友，停步和 Greedy 的行为本身对它都是新的。DQN 下降小，可能有一部分来自对 Greedy 的熟悉，而不是更鲁棒。完全公平的对比需要两边都从未以任何形式见过的队友类型，或者让 PPO 也用 Greedy 训练；本次都没有做。
 - 天花板就是 DQN 模仿的规则示范器，DQN 的标准化得分天然接近 1：它说明 DQN 学得像老师，不说明 DQN 接近最优。两种算法的绝对分差主要反映先验知识的差别（规则示范 vs 自博弈加强化学习）；可比较的是各自从见过的队友到未见队友的下降幅度。
 
 ## 10. 待办与状态
