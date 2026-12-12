@@ -5,6 +5,9 @@ Implementation decisions, experiment requirements, and current progress are
 maintained in [the project guideline](docs/PROJECT_GUIDELINE.md), including
 frozen-policy evaluation with Greedy, Stay, and Random teammates.
 
+## IMPORTANT(for TAs): project.zip
+Please download the project.zip as the final project delivery. It could be found from the root directory of this repository.
+
 ## DQN training and experiments
 
 See the [DQN progress summary](src/DQN/PROGRESS.md) for the experiments and
